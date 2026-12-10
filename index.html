@@ -35,7 +35,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-vis
 .cal{background:var(--sf);border:1px solid var(--ln);border-radius:10px;overflow:hidden}
 .dow,.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .dow div{padding:8px 6px;text-align:center;font-weight:600;color:var(--mu);font-size:13px;border-bottom:1px solid var(--ln)}
-.dow div:last-child{color:var(--red)}
+.dow div:first-child{color:var(--red)}
 .cell{min-height:112px;border:0;border-right:1px solid var(--ln);border-bottom:1px solid var(--ln);background:var(--sf);text-align:left;padding:5px 6px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
 .cell:nth-child(7n){border-right:0}
 .cell.we{background:var(--wk)}
@@ -46,7 +46,7 @@ button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-vis
 .top{display:flex;align-items:center;gap:5px;min-width:0}
 .num{font-weight:600;font-size:13px;display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;border-radius:99px;flex:none}
 .cell.td .num{background:var(--td);color:#1a1405}
-.cell.l .num,.cell:nth-child(7n) .num{color:var(--red)}
+.cell.l .num,.cell:nth-child(7n+1) .num{color:var(--red)}
 .cell.td .num{color:#1a1405}
 .hl{font-size:11px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .hl.l{color:var(--red);font-weight:600}.hl.c{color:var(--cut);font-weight:600}.hl.o{color:var(--mu)}
@@ -121,7 +121,7 @@ textarea{width:100%;min-height:120px;resize:vertical}
 <script>
 var KEY="kalender-kerja-v1",data={},flt="";
 var MN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"],
-DN=["Sen","Sel","Rab","Kam","Jum","Sab","Min"],DF=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
+DN=["Min","Sen","Sel","Rab","Kam","Jum","Sab"],DF=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 var ST=[["rencana","Rencana","○"],["dikerjakan","Dikerjakan","◐"],["selesai","Selesai","✓"],["hold","On hold","❚❚"],["batal","Batal","✕"],["dihubungi","Sudah dihubungi","✆"],["followup","Perlu follow up","⚑"]];
 var PF=["","Instagram","TikTok","Threads","YouTube"];var PL=[["","Pilar konten"],["Edukasi","Edukasi"],["Review","Review"],["Tutorial","Tutorial"],["Promosi","Promosi"],["Hiburan","Hiburan (Entertainment)"]],PC=[["","PIC"],["Kak Uya","Kak Uya"],["Kak Cal","Kak Cal"]];
 function sm(k){for(var i=0;i<ST.length;i++)if(ST[i][0]===k)return ST[i];return ST[0]}
@@ -151,13 +151,13 @@ e.innerHTML='<h2>Perlu follow up ('+a.length+')</h2>'+(a.length?a.map(function(x
 e.onclick=function(ev){var c=ev.target.closest(".fi");if(!c)return;sel=c.dataset.k;var p=sel.split("-");cm=+p[1]-1;cy=+p[0];render();window.scrollTo(0,0)}}
 function render(){
  document.getElementById("ttl").textContent=MN[cm]+" "+cy;
- var fuk=fuMap(),rg=rgMap(),off=(new Date(cy,cm,1).getDay()+6)%7,start=new Date(cy,cm,1-off),tk=key(now.getFullYear(),now.getMonth(),now.getDate()),h="";
+ var fuk=fuMap(),rg=rgMap(),off=new Date(cy,cm,1).getDay(),start=new Date(cy,cm,1-off),tk=key(now.getFullYear(),now.getMonth(),now.getDate()),h="";
  for(var i=0;i<42;i++){
   var dt=new Date(start.getFullYear(),start.getMonth(),start.getDate()+i);
   if(i>=35&&dt.getMonth()!==cm)break;
   var k=key(dt.getFullYear(),dt.getMonth(),dt.getDate()),rec=data[k]||{tasks:[],note:""},hd=hol(k),
   tasks=flt?rec.tasks.filter(function(t){return t.s===flt}):rec.tasks,
-  cls="cell"+(dt.getMonth()!==cm?" out":"")+(i%7>4?" we":"")+(k===tk?" td":"")+(k===sel?" sel":"")+(hd&&hd.t==="l"?" l":"")+(flt&&!tasks.length?" dim":"");
+  cls="cell"+(dt.getMonth()!==cm?" out":"")+(i%7===0||i%7===6?" we":"")+(k===tk?" td":"")+(k===sel?" sel":"")+(hd&&hd.t==="l"?" l":"")+(flt&&!tasks.length?" dim":"");
   h+='<button class="'+cls+'" data-k="'+k+'"><div class="top"><span class="num">'+dt.getDate()+"</span>"+(hd?'<span class="hl '+hd.t+'">'+esc(hd.n)+"</span>":"")+"</div>"+
   tasks.slice(0,3).map(function(t){var m=sm(t.s);return'<div class="t s-'+t.s+'" style="--sc:var(--s-'+t.s+')"><b>'+m[2]+"</b>"+esc(t.t)+(t.pic?" ("+t.pic.replace("Kak ","")+")":"")+(t.e&&t.e>k?" \u2192":"")+"</div>"}).join("")+
   (rg[k]?rg[k].filter(function(x){return!flt||x.t.s===flt}).slice(0,2).map(function(x){return'<div class="t s-'+x.t.s+'" style="--sc:var(--s-'+x.t.s+')"><b>\u21b3</b>'+esc(x.t.t)+"</div>"}).join(""):"")+(fuk[k]&&!flt?fuk[k].slice(0,2).map(function(t){return'<div class="t" style="--sc:var(--s-followup)"><b>⚑</b>FU: '+esc(t.t)+"</div>"}).join(""):"")+(tasks.length>3?'<div class="more">+'+(tasks.length-3)+" lagi</div>":"")+
