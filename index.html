@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <title>Kalender Kerja & Content Planner</title>
- <link rel="icon" type="image/png" href="favicon.png">
 <meta name="claude:search" content="Kalender bulanan dan content planner dengan hari libur nasional Indonesia 2026–2027. Setiap tanggal bisa diisi rencana konten atau pekerjaan dengan status (selesai, on hold, batal, sudah dihubungi, perlu follow up), platform, pilar konten, brand, PIC, tanggal follow up, periode tanggal panjang, galeri foto jadwal, dan catatan per tugas. Mirip planner untuk kreator konten.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap">
@@ -113,14 +112,29 @@ textarea{width:100%;min-height:120px;resize:vertical}
 .lb.z img{max-width:none;max-height:none;cursor:zoom-out}
 .lbx{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:14px;width:40px;height:40px;border-radius:50%;border:0;background:#fff;color:#000;font-size:24px;z-index:51}
 .tn{display:block;width:calc(100% - 24px);min-height:58px;margin:6px 0 0 24px;resize:vertical;font-size:13px}
+.bn{margin:0 0 12px;padding:8px 12px;border-radius:8px;border:1px solid var(--ln);background:var(--sf);font-size:13px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.bn[hidden],.lg[hidden]{display:none}
+.bn.warn{border-color:var(--cut);color:var(--cut)}.bn.err{border-color:var(--red);color:var(--red)}.bn.ok{border-color:var(--ac)}
+.bn button{background:var(--ac);color:var(--sf);border:0;border-radius:6px;padding:4px 10px;font-weight:600}
+#auth{background:var(--ac);color:var(--sf);border:0;border-radius:8px;padding:7px 12px;font-weight:600}
+#side :disabled{opacity:.55;cursor:not-allowed}
+.lg{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+.lgb{background:var(--sf);border:1px solid var(--ln);border-radius:12px;padding:18px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px}
+.lgb h2{margin:0;font:700 18px "Bricolage Grotesque",Figtree,sans-serif}
+.lgb input{width:100%;padding:7px 9px;border:1px solid var(--ln);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+.lgr{display:flex;gap:8px;justify-content:flex-end}
+.lgr button{border:1px solid var(--ln);background:var(--bg);border-radius:8px;padding:7px 14px}
+.lgr .pri{background:var(--ac);color:var(--sf);border-color:var(--ac);font-weight:600}
 </style>
 </head>
 <body>
 <div class="app">
 <header>
 <h1 id="ttl"></h1>
-<div class="nav"><button id="prev" aria-label="Bulan sebelumnya">‹ Sebelumnya</button><button id="today">Hari ini</button><button id="next" aria-label="Bulan berikutnya">Berikutnya ›</button></div>
+<div class="nav"><button id="auth" hidden>Masuk untuk mengedit</button><button id="prev" aria-label="Bulan sebelumnya">‹ Sebelumnya</button><button id="today">Hari ini</button><button id="next" aria-label="Bulan berikutnya">Berikutnya ›</button></div>
 </header>
+<div class="bn" id="bn" hidden></div>
+<div class="lg" id="lg" hidden><div class="lgb"><h2>Masuk untuk mengedit</h2><input type="text" id="lgm" placeholder="Email" autocomplete="username"><input type="password" id="lgp" placeholder="Kata sandi" autocomplete="current-password"><div class="em" id="lge"></div><div class="lgr"><button id="lgx">Batal</button><button id="lgo" class="pri">Masuk</button></div></div></div>
 <div class="sum">
 
 <div class="chips" id="chips"></div>
@@ -134,10 +148,13 @@ textarea{width:100%;min-height:120px;resize:vertical}
 </div>
 <script>
 var KEY="kalender-kerja-v1",data={},flt="";
+/* Isi konfigurasi Firebase di bawah ini agar data dibagikan ke semua orang */
+var FB={apiKey:"AIzaSyABdfIdsiYvnrFOBhCkk5IXei3jq7wmd4U",authDomain:"creativecalender.firebaseapp.com",databaseURL:"https://creativecalender-default-rtdb.asia-southeast1.firebasedatabase.app",projectId:"creativecalender",appId:"1:731431183834:web:e9e6b6a06ef855eaf68ce3"};
+var cloudOn=!!(FB.apiKey&&FB.databaseURL),cloud=null,canEdit=!cloudOn,pend={},skipSide=false,galCloud=[],tm={};
 var MN=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"],
 DN=["Min","Sen","Sel","Rab","Kam","Jum","Sab"],DF=["Minggu","Senin","Selasa","Rabu","Kamis","Jumat","Sabtu"];
 var ST=[["rencana","Rencana","○"],["dikerjakan","Dikerjakan","◐"],["selesai","Selesai","✓"],["hold","On hold","❚❚"],["batal","Batal","✕"],["dihubungi","Sudah dihubungi","✆"],["followup","Perlu follow up","⚑"]];
-var PF=["","Instagram","TikTok","Threads","YouTube"];var PL=[["","Pilar konten"],["Edukasi","Edukasi"],["Review","Review"],["Tutorial","Tutorial"],["Promosi","Promosi"],["Hiburan","Hiburan (Entertainment)"]],PC=[["","PIC"],["Kak Uya","Kak Uya"],["Kak Cal","Kak Cal"],["","All"]];
+var PF=["","Instagram","TikTok","Threads","YouTube"];var PL=[["","Pilar konten"],["Edukasi","Edukasi"],["Review","Review"],["Tutorial","Tutorial"],["Promosi","Promosi"],["Hiburan","Hiburan (Entertainment)"]],PC=[["","PIC"],["Kak Uya","Kak Uya"],["Kak Cal","Kak Cal"]];
 function sm(k){for(var i=0;i<ST.length;i++)if(ST[i][0]===k)return ST[i];return ST[0]}
 /* ! libur nasional, ~ cuti bersama (SKB 3 Menteri) */
 var HOL={"2026-01-01":"!Tahun Baru 2026","2026-01-16":"!Isra Mikraj","2026-02-16":"~Cuti Imlek","2026-02-17":"!Tahun Baru Imlek","2026-03-18":"~Cuti Nyepi","2026-03-19":"!Hari Suci Nyepi","2026-03-20":"~Cuti Idul Fitri","2026-03-21":"!Idul Fitri","2026-03-22":"!Idul Fitri","2026-03-23":"~Cuti Idul Fitri","2026-03-24":"~Cuti Idul Fitri","2026-04-03":"!Wafat Yesus Kristus","2026-04-05":"!Paskah","2026-05-01":"!Hari Buruh","2026-05-14":"!Kenaikan Yesus Kristus","2026-05-15":"~Cuti Kenaikan","2026-05-27":"!Idul Adha","2026-05-28":"~Cuti Idul Adha","2026-05-31":"!Hari Raya Waisak","2026-06-01":"!Hari Lahir Pancasila","2026-06-16":"!Tahun Baru Islam","2026-08-17":"!HUT Kemerdekaan RI","2026-08-25":"!Maulid Nabi","2026-12-24":"~Cuti Natal","2026-12-25":"!Hari Natal",
@@ -148,7 +165,9 @@ function hol(k){var h=HOL[k];if(h)return{n:h.slice(1),t:h[0]==="!"?"l":"c"};var 
 try{data=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){data={}}
 Object.keys(data).forEach(function(k){data[k].tasks=(data[k].tasks||[]).map(function(t){if(!t.s)t.s=t.d?"selesai":"rencana";if(t.p&&PF.indexOf(t.p)<0)t.p="";if(t.pl&&!PL.some(function(a){return a[0]===t.pl}))t.pl="";return t})});
 Object.keys(data).forEach(function(k){var r=data[k];if(r.note){if(r.tasks.length){if(!r.tasks[0].n)r.tasks[0].n=r.note;else r.tasks[0].n+="\n"+r.note}else r.tasks.push({t:"Catatan",s:"rencana",n:r.note});r.note=""}});
-function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
+var local=data;if(cloudOn)data={};
+function normDays(o){Object.keys(o).forEach(function(k){o[k].tasks=(o[k].tasks||[]).map(function(t){if(!t.s)t.s='rencana';if(t.p&&PF.indexOf(t.p)<0)t.p='';if(t.pl&&!PL.some(function(a){return a[0]===t.pl}))t.pl='';return t})})}
+function save(k){k=k||sel;if(cloudOn){writeDay(k)}else{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}}
 var now=new Date(),cy=now.getFullYear(),cm=now.getMonth();
 function key(y,m,d){return y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
 var sel=key(cy,cm,now.getDate());
@@ -175,10 +194,10 @@ function draw(list,err){var g=document.getElementById('gal');if(!g||gscope()!==s
 g.innerHTML=''+(err?'<div class="em">Foto tidak bisa disimpan atau dimuat di browser ini.</div>':'')+'<div class="gg">'+(list||[]).map(function(x){return'<div class="gi"><img src="'+x.url+'" alt="'+esc(x.name)+'" data-v="1"><button data-gx="'+x.id+'" aria-label="Hapus foto">×</button></div>'}).join('')+'</div>'+(list&&!list.length?'<div class="em">Belum ada foto. Tambahkan foto jadwal atau materi konten.</div>':'')+'<button class="gb" id="gbtn">Tambah foto</button><input type="file" id="gf" accept="image/*" multiple hidden>';
 
 g.querySelectorAll('[data-v]').forEach(function(im){im.onclick=function(){lb(im.getAttribute('src'))}});
-g.querySelectorAll('[data-gx]').forEach(function(b){b.onclick=function(){gtx(function(s){s.delete(b.dataset.gx)}).then(function(){delete galC[sc];renderGal()}).catch(function(){draw(list,true)})}});
+g.querySelectorAll('[data-gx]').forEach(function(b){b.onclick=function(){if(cloudOn){gdelCloud(b.dataset.gx);return}gtx(function(s){s.delete(b.dataset.gx)}).then(function(){delete galC[sc];renderGal()}).catch(function(){draw(list,true)})}});
 var f=g.querySelector('#gf');g.querySelector('#gbtn').onclick=function(){f.click()};
-f.onchange=function(){var fs=[].slice.call(f.files);if(!fs.length)return;Promise.all(fs.map(function(x){return shrink(x).then(function(b){var rec={id:'i'+Date.now()+Math.random().toString(36).slice(2,7),scope:sc,name:x.name,blob:b,ts:Date.now()};return gtx(function(s){s.put(rec)})})})).then(function(){delete galC[sc];renderGal()}).catch(function(){draw(list,true)})}}
-if(galC[sc])draw(galC[sc]);else{draw(null);gload(sc).then(function(l){galC[sc]=l;draw(l)}).catch(function(){draw([],true)})}}
+f.onchange=function(){var fs=[].slice.call(f.files);if(!fs.length)return;if(cloudOn){gaddCloud(fs);f.value='';return}Promise.all(fs.map(function(x){return shrink(x).then(function(b){var rec={id:'i'+Date.now()+Math.random().toString(36).slice(2,7),scope:sc,name:x.name,blob:b,ts:Date.now()};return gtx(function(s){s.put(rec)})})})).then(function(){delete galC[sc];renderGal()}).catch(function(){draw(list,true)})}}
+if(cloudOn)draw(galCloud);else if(galC[sc])draw(galC[sc]);else{draw(null);gload(sc).then(function(l){galC[sc]=l;draw(l)}).catch(function(){draw([],true)})}}
 function renderFU(){var a=fuList(),td=key(now.getFullYear(),now.getMonth(),now.getDate()),e=document.getElementById("fu");
 e.innerHTML='<h2>Perlu follow up ('+a.length+')</h2>'+(a.length?a.map(function(x){var p=x.d.split("-"),late=x.d<td;return'<button class="fi" data-k="'+x.k+'"><span class="d'+(late?" od":"")+'">'+(+p[2])+" "+MN[+p[1]-1].slice(0,3)+" "+p[0]+'</span><span><b style="color:var(--s-'+x.t.s+')">'+sm(x.t.s)[2]+"</b> "+esc(x.t.t)+(x.t.br?" ("+esc(x.t.br)+")":"")+(x.t.pic?" - PIC "+esc(x.t.pic):"")+(late?' <span class="od">lewat tanggal</span>':"")+"</span></button>"}).join(""):'<div class="em">Belum ada item yang perlu ditindaklanjuti.</div>');
 e.onclick=function(ev){var c=ev.target.closest(".fi");if(!c)return;sel=c.dataset.k;var p=sel.split("-");cm=+p[1]-1;cy=+p[0];render();window.scrollTo(0,0)}}
@@ -210,13 +229,13 @@ function render(){
  side();
 }
 function opts(arr,cur){return arr.map(function(a){var v=Array.isArray(a)?a[0]:a,l=Array.isArray(a)?a[1]:(a||"Platform");return'<option value="'+v+'"'+(v===cur?" selected":"")+">"+l+"</option>"}).join("")}
-function side(){
+function side(){if(skipSide){skipSide=false;return}
  var r=day(sel),p=sel.split("-"),dt=new Date(+p[0],+p[1]-1,+p[2]),hd=hol(sel),
  L=r.tasks.length?"<ul>"+r.tasks.map(function(t,i){var m=sm(t.s);return'<li class="s-'+t.s+'" style="--sc:var(--s-'+t.s+')"><div class="l1"><b>'+m[2]+"</b><span>"+esc(t.t)+'</span><button data-x="'+i+'" aria-label="Hapus">×</button></div><div class="l2"><select class="ss" data-s="'+i+'" aria-label="Status">'+opts(ST.map(function(s){return[s[0],s[2]+" "+s[1]]}),t.s)+'</select><select data-p="'+i+'" aria-label="Platform">'+opts(PF,t.p||"")+'</select></div><div class="l3"><select data-pl="'+i+'" aria-label="Pilar konten">'+opts(PL,t.pl||"")+'</select><select data-pic="'+i+'" aria-label="PIC">'+opts(PC,t.pic||"")+'</select><input type="text" list="brl" placeholder="Brand atau kolaborator" aria-label="Brand atau kolaborator" data-br="'+i+'" value="'+esc(t.br||"")+'"><label class="fl">Sampai tanggal (untuk periode panjang)<input type="date" data-e="'+i+'" min="'+sel+'" value="'+(t.e||"")+'"></label>'+(t.s==="followup"||t.s==="dihubungi"?'<label class="fl">Tanggal follow up<input type="date" data-fu="'+i+'" value="'+(t.fu||"")+'"></label>':"")+'</div><textarea class="tn" data-n="'+i+'" rows="2" placeholder="Catatan untuk tugas ini (ide, caption, brief, hasil kontak)" aria-label="Catatan tugas">'+esc(t.n||"")+'</textarea></li>'}).join("")+"</ul>":'<div class="em">Belum ada rencana untuk tanggal ini.</div>';
  document.getElementById("side").innerHTML='<h2>'+DF[dt.getDay()]+", "+dt.getDate()+" "+MN[dt.getMonth()]+" "+dt.getFullYear()+"</h2>"+(hd?'<div class="hn hl '+hd.t+'" style="white-space:normal">'+(hd.t==="l"?"Libur nasional: ":hd.t==="c"?"Cuti bersama: ":"Peringatan: ")+esc(hd.n)+"</div>":"")+
  ongoing()+'<h3>Rencana konten &amp; pekerjaan</h3><div class="add"><input type="text" id="ni" placeholder="Judul konten atau tugas" maxlength="120"><select id="np" aria-label="Platform">'+opts(PF,"")+'</select><button id="nb">Tambah</button></div>'+L+
  '<datalist id="brl">'+pilarOpts()+'</datalist><div class="hint">Tersimpan otomatis di browser ini.</div><h3>Galeri foto</h3><div id="gal"></div>';
- renderGal();var inp=document.getElementById("ni");
+ renderGal();lockUI();var inp=document.getElementById("ni");
  function add(){var v=inp.value.trim();if(!v)return;day(sel).tasks.push({t:v,s:"rencana",p:document.getElementById("np").value});save();render();document.getElementById("ni").focus()}
  document.getElementById("nb").onclick=add;
  inp.onkeydown=function(e){if(e.key==="Enter")add()};
@@ -238,6 +257,65 @@ document.getElementById("prev").onclick=function(){cm--;if(cm<0){cm=11;cy--}rend
 document.getElementById("next").onclick=function(){cm++;if(cm>11){cm=0;cy++}render()};
 document.getElementById("today").onclick=function(){cy=now.getFullYear();cm=now.getMonth();sel=key(cy,cm,now.getDate());render()};
 render();
+function bar(msg,kind){var b=document.getElementById('bn');b.hidden=!msg;b.className='bn '+(kind||'');b.textContent=msg||''}
+function impDone(){try{return localStorage.getItem(KEY+'-imp')}catch(e){return ''}}
+function localCount(){var n=0;Object.keys(local).forEach(function(k){n+=((local[k]&&local[k].tasks)||[]).length});return n}
+function updateBar(){
+ var a=document.getElementById('auth');
+ if(!cloudOn){bar('Mode lokal: data hanya tersimpan di browser ini. Isi konfigurasi Firebase di file ini agar bisa dibagikan.','warn');a.hidden=true;return}
+ a.hidden=false;a.textContent=canEdit?'Keluar':'Masuk untuk mengedit';
+ bar(canEdit?'Tersambung ke server. Perubahan langsung tampil untuk semua orang.':'Mode lihat saja. Masuk untuk mengedit.','ok');
+ if(cloud&&canEdit&&localCount()&&!impDone()){var bt=document.createElement('button');bt.textContent='Unggah data dari browser ini ke server';bt.onclick=importLocal;document.getElementById('bn').appendChild(bt)}
+}
+function lockUI(){if(!cloudOn||canEdit)return;document.querySelectorAll('#side input,#side select,#side textarea,#side .add button,#side .l1 button,#side .gb,#side .gi button').forEach(function(e){e.disabled=true})}
+function writeDay(k){
+ if(!cloud||!canEdit)return;pend[k]=true;clearTimeout(tm[k]);
+ tm[k]=setTimeout(function(){var d=data[k],v=d&&d.tasks&&d.tasks.length?JSON.parse(JSON.stringify({tasks:d.tasks})):null;
+  cloud.D.set(cloud.D.ref(cloud.db,'days/'+k),v).then(function(){delete pend[k]}).catch(function(e){delete pend[k];bar('Gagal menyimpan: '+e.message,'err')})},400)}
+function applyRemote(v){
+ var old=data,nd={};
+ Object.keys(v||{}).forEach(function(k){var t=v[k]&&v[k].tasks;t=Array.isArray(t)?t:Object.keys(t||{}).map(function(i){return t[i]});nd[k]={tasks:t.filter(Boolean),note:''}});
+ normDays(nd);
+ Object.keys(pend).forEach(function(k){if(pend[k]&&old[k])nd[k]=old[k]});
+ data=nd;var ae=document.activeElement;
+ skipSide=!!(ae&&ae.closest&&ae.closest('#side')&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName));
+ render()}
+function shrinkURL(f){return new Promise(function(res,rej){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){var s=Math.min(1,1600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.8))};im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('file bukan gambar'))};im.src=u})}
+function gdelCloud(id){if(!canEdit)return;cloud.D.set(cloud.D.ref(cloud.db,'galeri/'+id),null).catch(function(e){bar('Gagal menghapus foto: '+e.message,'err')})}
+async function gaddCloud(fs){if(!canEdit)return;for(var i=0;i<fs.length;i++){try{var u=await shrinkURL(fs[i]);await cloud.D.set(cloud.D.ref(cloud.db,'galeri/i'+Date.now()+Math.random().toString(36).slice(2,7)),{name:fs[i].name,data:u,ts:Date.now()})}catch(e){bar('Gagal mengunggah foto: '+e.message,'err')}}}
+async function importLocal(){
+ try{
+  bar('Mengunggah data...','');
+  var D=cloud.D,upd={};
+  Object.keys(local).forEach(function(k){var t=(local[k]&&local[k].tasks)||[];if(t.length&&!(data[k]&&data[k].tasks&&data[k].tasks.length))upd['days/'+k]={tasks:JSON.parse(JSON.stringify(t))}});
+  if(Object.keys(upd).length)await D.update(D.ref(cloud.db),upd);
+  try{var d=await gopen(),recs=await new Promise(function(res,rej){var q=d.transaction('img').objectStore('img').getAll();q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)}});
+   for(var i=0;i<recs.length;i++){var x=recs[i];await D.set(D.ref(cloud.db,'galeri/'+x.id),{name:x.name,data:await shrinkURL(x.blob),ts:x.ts||Date.now()})}}catch(e2){}
+  try{localStorage.setItem(KEY+'-imp','1')}catch(e3){}
+  updateBar()
+ }catch(e){bar('Gagal mengunggah: '+e.message,'err')}
+}
+(function(){
+ var lg=document.getElementById('lg'),em=document.getElementById('lgm'),pw=document.getElementById('lgp'),er=document.getElementById('lge');
+ function go(){if(!cloud)return;er.textContent='';cloud.U.signInWithEmailAndPassword(cloud.au,em.value.trim(),pw.value).then(function(){lg.hidden=true;pw.value=''}).catch(function(){er.textContent='Email atau kata sandi salah.'})}
+ document.getElementById('auth').onclick=function(){if(!cloud)return;if(canEdit){cloud.U.signOut(cloud.au)}else{lg.hidden=false;em.focus()}};
+ document.getElementById('lgo').onclick=go;
+ document.getElementById('lgx').onclick=function(){lg.hidden=true};
+ pw.onkeydown=function(e){if(e.key==='Enter')go()};
+})();
+async function initCloud(){
+ if(!cloudOn){updateBar();return}
+ bar('Menghubungkan ke server...','');
+ try{
+  var B='https://www.gstatic.com/firebasejs/10.12.2/',A=await import(B+'firebase-app.js'),D=await import(B+'firebase-database.js'),U=await import(B+'firebase-auth.js');
+  var app=A.initializeApp(FB),db=D.getDatabase(app),au=U.getAuth(app);
+  cloud={db:db,au:au,D:D,U:U};
+  U.onAuthStateChanged(au,function(u){canEdit=!!u;updateBar();render()});
+  D.onValue(D.ref(db,'days'),function(s){applyRemote(s.val());updateBar()},function(e){bar('Gagal membaca data: '+e.message,'err')});
+  D.onValue(D.ref(db,'galeri'),function(s){var v=s.val()||{};galCloud=Object.keys(v).map(function(k){var u=v[k].data;return{id:k,name:v[k].name||'foto',url:/^data:image\//.test(u)?u:'',ts:v[k].ts||0}}).sort(function(a,b){return a.ts-b.ts});renderGal();lockUI()},function(){});
+ }catch(e){bar('Tidak bisa terhubung ke Firebase: '+e.message,'err')}
+}
+initCloud();
 </script>
 </body>
 </html>
