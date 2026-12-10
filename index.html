@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Kalender Kerja & Content Planner</title>
-<meta name="claude:search" content="Kalender bulanan dan content planner dengan hari libur nasional Indonesia 2026–2027. Setiap tanggal bisa diisi rencana konten atau pekerjaan dengan status (selesai, on hold, batal, sudah dihubungi, perlu follow up), platform, pilar konten, brand, PIC, tanggal follow up, periode tanggal panjang, dan catatan. Mirip planner untuk kreator konten.">
+<meta name="claude:search" content="Kalender bulanan dan content planner dengan hari libur nasional Indonesia 2026–2027. Setiap tanggal bisa diisi rencana konten atau pekerjaan dengan status (selesai, on hold, batal, sudah dihubungi, perlu follow up), platform, pilar konten, brand, PIC, tanggal follow up, periode tanggal panjang, galeri foto jadwal, dan catatan. Mirip planner untuk kreator konten.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap">
 <style>
@@ -99,6 +99,18 @@ textarea{width:100%;min-height:120px;resize:vertical}
 .chip b{font-size:15px}
 .l3 select{font-size:13px;padding:4px 6px;min-width:0;width:100%}
 .l3 input[data-br]{grid-column:1/-1}
+.gt{display:flex;gap:6px;margin-bottom:8px}
+.gt button{border:1px solid var(--ln);background:var(--bg);border-radius:99px;padding:3px 12px;font-size:13px}
+.gt button.on{background:var(--ac);color:var(--sf);border-color:var(--ac)}
+.gg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gi{position:relative}
+.gi img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:8px;border:1px solid var(--ln);cursor:zoom-in;display:block}
+.gi button{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;line-height:1}
+.gb{margin-top:8px;background:var(--ac);color:var(--sf);border:0;border-radius:8px;padding:8px 14px;font-weight:600}
+.lb{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.88);overflow:auto;display:flex;padding:16px}
+.lb img{margin:auto;max-width:100%;max-height:100%;cursor:zoom-in}
+.lb.z img{max-width:none;max-height:none;cursor:zoom-out}
+.lbx{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:14px;width:40px;height:40px;border-radius:50%;border:0;background:#fff;color:#000;font-size:24px;z-index:51}
 </style>
 </head>
 <body>
@@ -146,6 +158,24 @@ function fuList(){var a=[];Object.keys(data).forEach(function(k){data[k].tasks.f
 function pilarOpts(){var s={"Jaya Agung Mesin":1,"DS Steel":1};Object.keys(data).forEach(function(k){data[k].tasks.forEach(function(t){if(t.br)s[t.br]=1})});return Object.keys(s).map(function(v){return'<option value="'+esc(v)+'">'}).join("")}
 function rgMap(){var m={};Object.keys(data).forEach(function(k){data[k].tasks.forEach(function(t){if(t.e&&t.e>k){var d=addDays(k,1),n=0;while(d<=t.e&&n<400){(m[d]=m[d]||[]).push({t:t,k:k});d=addDays(d,1);n++}}})});return m}
 function ongoing(){var a=rgMap()[sel]||[];return a.length?'<h3>Berlangsung hari ini</h3>'+a.map(function(x){var p=x.t.e.split("-");return'<button class="fi" data-j="'+x.k+'"><span class="d">sampai '+(+p[2])+" "+MN[+p[1]-1].slice(0,3)+'</span><span><b style="color:var(--s-'+x.t.s+')">'+sm(x.t.s)[2]+"</b> "+esc(x.t.t)+"</span></button>"}).join(""):""}
+var gtab='d',galC={},gdb=null;
+function gopen(){return new Promise(function(res,rej){if(gdb)return res(gdb);try{var r=indexedDB.open('kalender-galeri',1);r.onupgradeneeded=function(){var s=r.result.createObjectStore('img',{keyPath:'id'});s.createIndex('scope','scope')};r.onsuccess=function(){gdb=r.result;res(gdb)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}})}
+function gload(sc){return gopen().then(function(d){return new Promise(function(res,rej){var q=d.transaction('img').objectStore('img').getAll();q.onsuccess=function(){res(q.result.sort(function(a,b){return a.ts-b.ts}).map(function(x){return{id:x.id,name:x.name,url:URL.createObjectURL(x.blob)}}))};q.onerror=function(){rej(q.error)}})})}
+function gtx(fn){return gopen().then(function(d){return new Promise(function(res,rej){var t=d.transaction('img','readwrite');fn(t.objectStore('img'));t.oncomplete=res;t.onerror=function(){rej(t.error)}})})}
+function shrink(f){return new Promise(function(res){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){var s=Math.min(1,2000/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(function(b){URL.revokeObjectURL(u);res(b||f)},'image/jpeg',.9)};im.onerror=function(){URL.revokeObjectURL(u);res(f)};im.src=u})}
+function gscope(){return 'galeri'}
+function lb(src){var o=document.createElement('div');o.className='lb';o.innerHTML='<button class="lbx" aria-label="Tutup">×</button><img alt="">';o.querySelector('img').src=src;o.onclick=function(e){if(e.target.tagName==='IMG')o.classList.toggle('z');else o.remove()};document.body.appendChild(o)}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){var o=document.querySelector('.lb');if(o)o.remove()}});
+function renderGal(){
+if(!document.getElementById('gal'))return;var sc=gscope();
+function draw(list,err){var g=document.getElementById('gal');if(!g||gscope()!==sc)return;
+g.innerHTML=''+(err?'<div class="em">Foto tidak bisa disimpan atau dimuat di browser ini.</div>':'')+'<div class="gg">'+(list||[]).map(function(x){return'<div class="gi"><img src="'+x.url+'" alt="'+esc(x.name)+'" data-v="1"><button data-gx="'+x.id+'" aria-label="Hapus foto">×</button></div>'}).join('')+'</div>'+(list&&!list.length?'<div class="em">Belum ada foto. Tambahkan foto jadwal atau materi konten.</div>':'')+'<button class="gb" id="gbtn">Tambah foto</button><input type="file" id="gf" accept="image/*" multiple hidden>';
+
+g.querySelectorAll('[data-v]').forEach(function(im){im.onclick=function(){lb(im.getAttribute('src'))}});
+g.querySelectorAll('[data-gx]').forEach(function(b){b.onclick=function(){gtx(function(s){s.delete(b.dataset.gx)}).then(function(){delete galC[sc];renderGal()}).catch(function(){draw(list,true)})}});
+var f=g.querySelector('#gf');g.querySelector('#gbtn').onclick=function(){f.click()};
+f.onchange=function(){var fs=[].slice.call(f.files);if(!fs.length)return;Promise.all(fs.map(function(x){return shrink(x).then(function(b){var rec={id:'i'+Date.now()+Math.random().toString(36).slice(2,7),scope:sc,name:x.name,blob:b,ts:Date.now()};return gtx(function(s){s.put(rec)})})})).then(function(){delete galC[sc];renderGal()}).catch(function(){draw(list,true)})}}
+if(galC[sc])draw(galC[sc]);else{draw(null);gload(sc).then(function(l){galC[sc]=l;draw(l)}).catch(function(){draw([],true)})}}
 function renderFU(){var a=fuList(),td=key(now.getFullYear(),now.getMonth(),now.getDate()),e=document.getElementById("fu");
 e.innerHTML='<h2>Perlu follow up ('+a.length+')</h2>'+(a.length?a.map(function(x){var p=x.d.split("-"),late=x.d<td;return'<button class="fi" data-k="'+x.k+'"><span class="d'+(late?" od":"")+'">'+(+p[2])+" "+MN[+p[1]-1].slice(0,3)+" "+p[0]+'</span><span><b style="color:var(--s-'+x.t.s+')">'+sm(x.t.s)[2]+"</b> "+esc(x.t.t)+(x.t.br?" ("+esc(x.t.br)+")":"")+(x.t.pic?" - PIC "+esc(x.t.pic):"")+(late?' <span class="od">lewat tanggal</span>':"")+"</span></button>"}).join(""):'<div class="em">Belum ada item yang perlu ditindaklanjuti.</div>');
 e.onclick=function(ev){var c=ev.target.closest(".fi");if(!c)return;sel=c.dataset.k;var p=sel.split("-");cm=+p[1]-1;cy=+p[0];render();window.scrollTo(0,0)}}
@@ -182,8 +212,8 @@ function side(){
  L=r.tasks.length?"<ul>"+r.tasks.map(function(t,i){var m=sm(t.s);return'<li class="s-'+t.s+'" style="--sc:var(--s-'+t.s+')"><div class="l1"><b>'+m[2]+"</b><span>"+esc(t.t)+'</span><button data-x="'+i+'" aria-label="Hapus">×</button></div><div class="l2"><select class="ss" data-s="'+i+'" aria-label="Status">'+opts(ST.map(function(s){return[s[0],s[2]+" "+s[1]]}),t.s)+'</select><select data-p="'+i+'" aria-label="Platform">'+opts(PF,t.p||"")+'</select></div><div class="l3"><select data-pl="'+i+'" aria-label="Pilar konten">'+opts(PL,t.pl||"")+'</select><select data-pic="'+i+'" aria-label="PIC">'+opts(PC,t.pic||"")+'</select><input type="text" list="brl" placeholder="Brand atau kolaborator" aria-label="Brand atau kolaborator" data-br="'+i+'" value="'+esc(t.br||"")+'"><label class="fl">Sampai tanggal (untuk periode panjang)<input type="date" data-e="'+i+'" min="'+sel+'" value="'+(t.e||"")+'"></label>'+(t.s==="followup"||t.s==="dihubungi"?'<label class="fl">Tanggal follow up<input type="date" data-fu="'+i+'" value="'+(t.fu||"")+'"></label>':"")+"</div></li>"}).join("")+"</ul>":'<div class="em">Belum ada rencana untuk tanggal ini.</div>';
  document.getElementById("side").innerHTML='<h2>'+DF[dt.getDay()]+", "+dt.getDate()+" "+MN[dt.getMonth()]+" "+dt.getFullYear()+"</h2>"+(hd?'<div class="hn hl '+hd.t+'" style="white-space:normal">'+(hd.t==="l"?"Libur nasional: ":hd.t==="c"?"Cuti bersama: ":"Peringatan: ")+esc(hd.n)+"</div>":"")+
  ongoing()+'<h3>Rencana konten &amp; pekerjaan</h3><div class="add"><input type="text" id="ni" placeholder="Judul konten atau tugas" maxlength="120"><select id="np" aria-label="Platform">'+opts(PF,"")+'</select><button id="nb">Tambah</button></div>'+L+
- '<datalist id="brl">'+pilarOpts()+'</datalist><h3>Catatan</h3><textarea id="nt" placeholder="Ide, caption, brief, hasil kontak, atau progres hari ini">'+esc(r.note)+'</textarea><div class="hint">Tersimpan otomatis di browser ini.</div>';
- var inp=document.getElementById("ni");
+ '<datalist id="brl">'+pilarOpts()+'</datalist><h3>Catatan</h3><textarea id="nt" placeholder="Ide, caption, brief, hasil kontak, atau progres hari ini">'+esc(r.note)+'</textarea><div class="hint">Tersimpan otomatis di browser ini.</div><h3>Galeri foto</h3><div id="gal"></div>';
+ renderGal();var inp=document.getElementById("ni");
  function add(){var v=inp.value.trim();if(!v)return;day(sel).tasks.push({t:v,s:"rencana",p:document.getElementById("np").value});save();render();document.getElementById("ni").focus()}
  document.getElementById("nb").onclick=add;
  inp.onkeydown=function(e){if(e.key==="Enter")add()};
