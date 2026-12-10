@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Kalender Kerja & Content Planner</title>
-<meta name="claude:search" content="Kalender bulanan dan content planner dengan hari libur nasional Indonesia 2026–2027. Setiap tanggal bisa diisi rencana konten atau pekerjaan dengan status (selesai, on hold, batal, sudah dihubungi, perlu follow up), platform, pilar konten, brand, PIC, tanggal follow up, periode tanggal panjang, galeri foto jadwal, dan catatan. Mirip planner untuk kreator konten.">
+<meta name="claude:search" content="Kalender bulanan dan content planner dengan hari libur nasional Indonesia 2026–2027. Setiap tanggal bisa diisi rencana konten atau pekerjaan dengan status (selesai, on hold, batal, sudah dihubungi, perlu follow up), platform, pilar konten, brand, PIC, tanggal follow up, periode tanggal panjang, galeri foto jadwal, dan catatan per tugas. Mirip planner untuk kreator konten.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=Figtree:wght@400;500;600&display=swap">
 <style>
@@ -111,6 +111,7 @@ textarea{width:100%;min-height:120px;resize:vertical}
 .lb img{margin:auto;max-width:100%;max-height:100%;cursor:zoom-in}
 .lb.z img{max-width:none;max-height:none;cursor:zoom-out}
 .lbx{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:14px;width:40px;height:40px;border-radius:50%;border:0;background:#fff;color:#000;font-size:24px;z-index:51}
+.tn{display:block;width:calc(100% - 24px);min-height:58px;margin:6px 0 0 24px;resize:vertical;font-size:13px}
 </style>
 </head>
 <body>
@@ -145,6 +146,7 @@ var OBS={"02-14":"Hari Valentine","03-08":"Hari Perempuan Intl.","04-21":"Hari K
 function hol(k){var h=HOL[k];if(h)return{n:h.slice(1),t:h[0]==="!"?"l":"c"};var o=OBS[k.slice(5)];return o?{n:o,t:"o"}:null}
 try{data=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){data={}}
 Object.keys(data).forEach(function(k){data[k].tasks=(data[k].tasks||[]).map(function(t){if(!t.s)t.s=t.d?"selesai":"rencana";if(t.p&&PF.indexOf(t.p)<0)t.p="";if(t.pl&&!PL.some(function(a){return a[0]===t.pl}))t.pl="";return t})});
+Object.keys(data).forEach(function(k){var r=data[k];if(r.note){if(r.tasks.length){if(!r.tasks[0].n)r.tasks[0].n=r.note;else r.tasks[0].n+="\n"+r.note}else r.tasks.push({t:"Catatan",s:"rencana",n:r.note});r.note=""}});
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 var now=new Date(),cy=now.getFullYear(),cm=now.getMonth();
 function key(y,m,d){return y+"-"+String(m+1).padStart(2,"0")+"-"+String(d).padStart(2,"0")}
@@ -189,10 +191,10 @@ function render(){
   tasks=flt?rec.tasks.filter(function(t){return t.s===flt}):rec.tasks,
   cls="cell"+(dt.getMonth()!==cm?" out":"")+(i%7===0||i%7===6?" we":"")+(k===tk?" td":"")+(k===sel?" sel":"")+(hd&&hd.t==="l"?" l":"")+(flt&&!tasks.length?" dim":"");
   h+='<button class="'+cls+'" data-k="'+k+'"><div class="top"><span class="num">'+dt.getDate()+"</span>"+(hd?'<span class="hl '+hd.t+'">'+esc(hd.n)+"</span>":"")+"</div>"+
-  tasks.slice(0,3).map(function(t){var m=sm(t.s);return'<div class="t s-'+t.s+'" style="--sc:var(--s-'+t.s+')"><b>'+m[2]+"</b>"+esc(t.t)+(t.pic?" ("+t.pic.replace("Kak ","")+")":"")+(t.e&&t.e>k?" \u2192":"")+"</div>"}).join("")+
+  tasks.slice(0,3).map(function(t){var m=sm(t.s);return'<div class="t s-'+t.s+'" style="--sc:var(--s-'+t.s+')"><b>'+m[2]+"</b>"+esc(t.t)+(t.pic?" ("+t.pic.replace("Kak ","")+")":"")+(t.n?" \u270e":"")+(t.e&&t.e>k?" \u2192":"")+"</div>"}).join("")+
   (rg[k]?rg[k].filter(function(x){return!flt||x.t.s===flt}).slice(0,2).map(function(x){return'<div class="t s-'+x.t.s+'" style="--sc:var(--s-'+x.t.s+')"><b>\u21b3</b>'+esc(x.t.t)+"</div>"}).join(""):"")+(fuk[k]&&!flt?fuk[k].slice(0,2).map(function(t){return'<div class="t" style="--sc:var(--s-followup)"><b>⚑</b>FU: '+esc(t.t)+"</div>"}).join(""):"")+(tasks.length>3?'<div class="more">+'+(tasks.length-3)+" lagi</div>":"")+
   '<div class="dots">'+tasks.concat((rg[k]||[]).map(function(x){return x.t})).slice(0,6).map(function(t){return'<i style="--sc:var(--s-'+t.s+')"></i>'}).join("")+"</div>"+
-  (rec.note&&!flt?'<div class="nt">'+esc(rec.note.split("\n")[0])+"</div>":"")+"</button>";
+  "</button>";
  }
  document.getElementById("grid").innerHTML=h;
  var pre=cy+"-"+String(cm+1).padStart(2,"0"),cnt={},tot=0;
@@ -209,17 +211,18 @@ function render(){
 function opts(arr,cur){return arr.map(function(a){var v=Array.isArray(a)?a[0]:a,l=Array.isArray(a)?a[1]:(a||"Platform");return'<option value="'+v+'"'+(v===cur?" selected":"")+">"+l+"</option>"}).join("")}
 function side(){
  var r=day(sel),p=sel.split("-"),dt=new Date(+p[0],+p[1]-1,+p[2]),hd=hol(sel),
- L=r.tasks.length?"<ul>"+r.tasks.map(function(t,i){var m=sm(t.s);return'<li class="s-'+t.s+'" style="--sc:var(--s-'+t.s+')"><div class="l1"><b>'+m[2]+"</b><span>"+esc(t.t)+'</span><button data-x="'+i+'" aria-label="Hapus">×</button></div><div class="l2"><select class="ss" data-s="'+i+'" aria-label="Status">'+opts(ST.map(function(s){return[s[0],s[2]+" "+s[1]]}),t.s)+'</select><select data-p="'+i+'" aria-label="Platform">'+opts(PF,t.p||"")+'</select></div><div class="l3"><select data-pl="'+i+'" aria-label="Pilar konten">'+opts(PL,t.pl||"")+'</select><select data-pic="'+i+'" aria-label="PIC">'+opts(PC,t.pic||"")+'</select><input type="text" list="brl" placeholder="Brand atau kolaborator" aria-label="Brand atau kolaborator" data-br="'+i+'" value="'+esc(t.br||"")+'"><label class="fl">Sampai tanggal (untuk periode panjang)<input type="date" data-e="'+i+'" min="'+sel+'" value="'+(t.e||"")+'"></label>'+(t.s==="followup"||t.s==="dihubungi"?'<label class="fl">Tanggal follow up<input type="date" data-fu="'+i+'" value="'+(t.fu||"")+'"></label>':"")+"</div></li>"}).join("")+"</ul>":'<div class="em">Belum ada rencana untuk tanggal ini.</div>';
+ L=r.tasks.length?"<ul>"+r.tasks.map(function(t,i){var m=sm(t.s);return'<li class="s-'+t.s+'" style="--sc:var(--s-'+t.s+')"><div class="l1"><b>'+m[2]+"</b><span>"+esc(t.t)+'</span><button data-x="'+i+'" aria-label="Hapus">×</button></div><div class="l2"><select class="ss" data-s="'+i+'" aria-label="Status">'+opts(ST.map(function(s){return[s[0],s[2]+" "+s[1]]}),t.s)+'</select><select data-p="'+i+'" aria-label="Platform">'+opts(PF,t.p||"")+'</select></div><div class="l3"><select data-pl="'+i+'" aria-label="Pilar konten">'+opts(PL,t.pl||"")+'</select><select data-pic="'+i+'" aria-label="PIC">'+opts(PC,t.pic||"")+'</select><input type="text" list="brl" placeholder="Brand atau kolaborator" aria-label="Brand atau kolaborator" data-br="'+i+'" value="'+esc(t.br||"")+'"><label class="fl">Sampai tanggal (untuk periode panjang)<input type="date" data-e="'+i+'" min="'+sel+'" value="'+(t.e||"")+'"></label>'+(t.s==="followup"||t.s==="dihubungi"?'<label class="fl">Tanggal follow up<input type="date" data-fu="'+i+'" value="'+(t.fu||"")+'"></label>':"")+'</div><textarea class="tn" data-n="'+i+'" rows="2" placeholder="Catatan untuk tugas ini (ide, caption, brief, hasil kontak)" aria-label="Catatan tugas">'+esc(t.n||"")+'</textarea></li>'}).join("")+"</ul>":'<div class="em">Belum ada rencana untuk tanggal ini.</div>';
  document.getElementById("side").innerHTML='<h2>'+DF[dt.getDay()]+", "+dt.getDate()+" "+MN[dt.getMonth()]+" "+dt.getFullYear()+"</h2>"+(hd?'<div class="hn hl '+hd.t+'" style="white-space:normal">'+(hd.t==="l"?"Libur nasional: ":hd.t==="c"?"Cuti bersama: ":"Peringatan: ")+esc(hd.n)+"</div>":"")+
  ongoing()+'<h3>Rencana konten &amp; pekerjaan</h3><div class="add"><input type="text" id="ni" placeholder="Judul konten atau tugas" maxlength="120"><select id="np" aria-label="Platform">'+opts(PF,"")+'</select><button id="nb">Tambah</button></div>'+L+
- '<datalist id="brl">'+pilarOpts()+'</datalist><h3>Catatan</h3><textarea id="nt" placeholder="Ide, caption, brief, hasil kontak, atau progres hari ini">'+esc(r.note)+'</textarea><div class="hint">Tersimpan otomatis di browser ini.</div><h3>Galeri foto</h3><div id="gal"></div>';
+ '<datalist id="brl">'+pilarOpts()+'</datalist><div class="hint">Tersimpan otomatis di browser ini.</div><h3>Galeri foto</h3><div id="gal"></div>';
  renderGal();var inp=document.getElementById("ni");
  function add(){var v=inp.value.trim();if(!v)return;day(sel).tasks.push({t:v,s:"rencana",p:document.getElementById("np").value});save();render();document.getElementById("ni").focus()}
  document.getElementById("nb").onclick=add;
  inp.onkeydown=function(e){if(e.key==="Enter")add()};
- document.getElementById("nt").oninput=function(e){day(sel).note=e.target.value;save()};
+ 
  document.querySelectorAll("#side [data-s]").forEach(function(c){c.onchange=function(){var t=day(sel).tasks[+c.dataset.s],td=key(now.getFullYear(),now.getMonth(),now.getDate()),b=sel<td?td:sel;t.s=c.value;if(t.s==="dihubungi"||t.s==="followup"){if(!t.fu)t.fu=addDays(b,t.s==="dihubungi"?3:1)}else delete t.fu;save();render()}});
  document.querySelectorAll("#side [data-p]").forEach(function(c){c.onchange=function(){day(sel).tasks[+c.dataset.p].p=c.value;save()}});
+ document.querySelectorAll("#side [data-n]").forEach(function(c){c.oninput=function(){day(sel).tasks[+c.dataset.n].n=c.value;save()}});
  document.querySelectorAll("#side [data-pic]").forEach(function(c){c.onchange=function(){day(sel).tasks[+c.dataset.pic].pic=c.value;save();render()}});
  document.querySelectorAll("#side [data-j]").forEach(function(c){c.onclick=function(){sel=c.dataset.j;var p=sel.split("-");cm=+p[1]-1;cy=+p[0];render()}});
  document.querySelectorAll("#side [data-e]").forEach(function(c){c.onchange=function(){var t=day(sel).tasks[+c.dataset.e];if(c.value&&c.value>sel)t.e=c.value;else delete t.e;save();render()}});
